@@ -6,6 +6,10 @@ include("${CMAKE_CURRENT_LIST_DIR}/../../utils/socmake_message.cmake")
 # This function scans a given directory for cocotb test subdirectories and registers each as a CTest, with support for both simple and multi-testcase cocotb test configurations.
 # Multi-testcase tests are auto-numbered into single CTest and a ``check`` target is created to run all the different tests.
 #
+# The ``check`` target writes a JUnit XML report of the CTest run (``ctest --output-junit``), with every registered test,
+# its status and its output, including the tests that failed before cocotb could write its own results file.
+# The report is written to ``${CMAKE_CURRENT_BINARY_DIR}/Testing/junit.xml`` unless ``JUNIT_FILE`` is given.
+#
 # Each test subdirectory's ``CMakeLists.txt`` is expected to set the following variables in ``PARENT_SCOPE`` to register a test:
 #
 # - ``COCOTB_MODULE`` (required): name of the test, used as the CTest name.
@@ -21,8 +25,33 @@ include("${CMAKE_CURRENT_LIST_DIR}/../../utils/socmake_message.cmake")
 # :type IP_LIB: string
 # :param DIRECTORY: Path to the directory containing the cocotb test subdirectories to scan. Subdirectories prefixed with ``_`` are excluded.
 # :type DIRECTORY: path string
+# :keyword JUNIT_FILE: Path of the JUnit XML report written by the ``check`` target. A relative path is relative to ``CMAKE_CURRENT_BINARY_DIR``. Default is ``${CMAKE_CURRENT_BINARY_DIR}/Testing/junit.xml``.
+# :type JUNIT_FILE: path string
 #]]
 function(add_cocotb_tests IP_LIB DIRECTORY)
+    # Parse the function arguments
+    set(options)
+    set(oneValueArgs JUNIT_FILE)
+    set(multiValueArgs)
+
+    cmake_parse_arguments(
+        ARG
+        "${options}"
+        "${oneValueArgs}"
+        "${multiValueArgs}"
+        ${ARGN}
+    )
+    # Check for any unrecognized arguments
+    if(ARG_UNPARSED_ARGUMENTS)
+        socmake_message(FATAL_ERROR "${CMAKE_CURRENT_FUNCTION} passed unrecognized argument " "${ARG_UNPARSED_ARGUMENTS}")
+    endif()
+
+    # ctest resolves a relative --output-junit path against its build directory, use an absolute path instead
+    if(NOT ARG_JUNIT_FILE)
+        set(ARG_JUNIT_FILE ${CMAKE_CURRENT_BINARY_DIR}/Testing/junit.xml)
+    endif()
+    cmake_path(ABSOLUTE_PATH ARG_JUNIT_FILE BASE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} NORMALIZE)
+
     include(
         "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../../utils/subdirectory_search.cmake"
     )
@@ -170,7 +199,7 @@ function(add_cocotb_tests IP_LIB DIRECTORY)
     ProcessorCount(NPROC)
     add_custom_target(
         check
-        COMMAND ${CMAKE_CTEST_COMMAND} -j${NPROC}
+        COMMAND ${CMAKE_CTEST_COMMAND} -j${NPROC} --output-junit ${ARG_JUNIT_FILE}
         DEPENDS ${IP_LIB} ${deps_list}
     )
 
@@ -178,6 +207,8 @@ function(add_cocotb_tests IP_LIB DIRECTORY)
 
     list(APPEND msg "\nTo run ctest on all of the tests run:\n")
     list(APPEND msg "    make check\n")
+    list(APPEND msg "The JUnit report of the check target is written to:\n")
+    list(APPEND msg "    ${ARG_JUNIT_FILE}\n")
     list(APPEND msg "To run any of the added tests execute:\n")
     list(APPEND msg "   make run_<test_name>\n")
     list(
