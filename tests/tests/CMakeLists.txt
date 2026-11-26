@@ -24,6 +24,7 @@ add_subdirectory(peakrdl)
 include("getcmaketest.cmake")
 include(cmake_test/cmake_test)
 
+ct_add_dir(add_cocotb_tests       USE_REL_PATH_NAMES LABEL)
 ct_add_dir(add_ip                 USE_REL_PATH_NAMES LABEL)
 ct_add_dir(alias_dereference      USE_REL_PATH_NAMES LABEL)
 ct_add_dir(check_languages        USE_REL_PATH_NAMES LABEL)
