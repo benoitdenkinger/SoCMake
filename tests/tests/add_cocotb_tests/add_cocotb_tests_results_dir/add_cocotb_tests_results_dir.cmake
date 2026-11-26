@@ -1,5 +1,6 @@
 # Each test registered by add_cocotb_tests() must write its cocotb results file
-# in the binary directory of its own test subdirectory, and this directory must exist.
+# in the binary directory of its own test subdirectory, this directory must exist,
+# and the test must run in it.
 
 include("${CMAKE_CURRENT_LIST_DIR}/../../../../CMakeLists.txt")
 set(THIS_DIR ${CMAKE_CURRENT_LIST_DIR})
@@ -33,10 +34,15 @@ function(${${TEST_NAME}})
                 set(results_dir_exists FALSE)
             endif()
             ct_assert_true(results_dir_exists)
+
+            get_test_property(${module}_test_${test_num} WORKING_DIRECTORY working_dir)
+            ct_assert_equal(working_dir "${results_dir}")
         endforeach()
     endforeach()
 
     # Single test: results file in the module directory
     __get_cocotb_results_file(results_file mod_single)
     ct_assert_equal(results_file "${bin_dir}/mod_single_test/results.xml")
+    get_test_property(mod_single WORKING_DIRECTORY working_dir)
+    ct_assert_equal(working_dir "${bin_dir}/mod_single_test")
 endfunction()
