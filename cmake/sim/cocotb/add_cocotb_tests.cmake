@@ -17,6 +17,12 @@ include("${CMAKE_CURRENT_LIST_DIR}/../../utils/socmake_message.cmake")
 #
 # If a subdirectory does not set ``COCOTB_MODULE``, it is silently skipped (no test registered for it).
 #
+# Each subdirectory ``<test>`` is added with the binary directory ``${CMAKE_CURRENT_BINARY_DIR}/<test>_test``.
+# The cocotb results file (``COCOTB_RESULTS_FILE``) of each registered test is written to:
+#
+# - ``<test>_test/results.xml`` for a single test.
+# - ``<test>_test/test_<num>/results.xml`` for each test case when ``COCOTB_TESTCASE`` is set.
+#
 # :param IP_LIB: The target IP library, it needs to have SOURCES property set with a list of SystemVerilog files.
 # :type IP_LIB: string
 # :param DIRECTORY: Path to the directory containing the cocotb test subdirectories to scan. Subdirectories prefixed with ``_`` are excluded.
@@ -59,6 +65,8 @@ function(add_cocotb_tests IP_LIB DIRECTORY)
         unset(COCOTB_TESTCASE)
 
         add_subdirectory("${DIRECTORY}/${test}" "${test}_test")
+        # Binary directory of the test subdirectory, each test (case) writes its results there
+        set(test_binary_dir ${CMAKE_CURRENT_BINARY_DIR}/${test}_test)
 
         if(NOT COCOTB_MODULE)
             socmake_message(STATUS "add_cocotb_tests: \"${test}\" did not set COCOTB_MODULE, skipping (no test registered)")
@@ -100,7 +108,7 @@ function(add_cocotb_tests IP_LIB DIRECTORY)
                 APPEND
                 PROPERTY
                     ENVIRONMENT
-                        COCOTB_RESULTS_FILE=${PROJECT_BINARY_DIR}/results.xml
+                        COCOTB_RESULTS_FILE=${test_binary_dir}/results.xml
             )
             # Simulators (e.g., icarus, xcelium) always returns 0 (pass) so check the output to detect a failure
             # We only check if test passed or not checking cocotb summary header at the end
@@ -126,6 +134,9 @@ function(add_cocotb_tests IP_LIB DIRECTORY)
                     "   ${COCOTB_MODULE}:         ${COCOTB_DESCRIPTION} - test ${test_num}\n"
                 )
 
+                # cocotb does not create the directory of the results file
+                file(MAKE_DIRECTORY ${test_binary_dir}/test_${test_num})
+
                 add_test(
                     NAME ${COCOTB_MODULE}_test_${test_num}
                     COMMAND ${COCOTB_SIM_RUN_CMD}
@@ -148,7 +159,7 @@ function(add_cocotb_tests IP_LIB DIRECTORY)
                     APPEND
                     PROPERTY
                         ENVIRONMENT
-                            COCOTB_RESULTS_FILE=${PROJECT_BINARY_DIR}/test_${test_num}/results.xml
+                            COCOTB_RESULTS_FILE=${test_binary_dir}/test_${test_num}/results.xml
                 )
                 set_property(
                     TEST ${COCOTB_MODULE}_test_${test_num}
